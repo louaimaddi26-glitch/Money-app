@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>حاسبة أموالي</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--text:#12302c;--muted:#6b7f7b;--main:#0f766e;--add:#16a34a;--sub:#dc2626;--track:#d6e3e0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1716;--card:#16231f;--text:#e6f2ef;--muted:#8fa7a2;--main:#2dd4bf;--track:#27403b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;
+padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);user-select:none}
+.top{background:var(--card);padding:14px 16px;box-shadow:0 2px 10px #0001}
+.top label{font-size:13px;color:var(--muted)}
+.maxrow{display:flex;gap:10px;align-items:center;margin-top:6px}
+#max{flex:1;font-size:22px;font-weight:700;padding:8px 12px;border-radius:12px;border:2px solid var(--track);background:var(--bg);color:var(--text);text-align:center}
+#max:focus{outline:none;border-color:var(--main)}
+#range{width:100%;margin-top:12px;accent-color:var(--main)}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px;min-height:0}
+.total{font-size:clamp(44px,15vw,72px);font-weight:800;direction:ltr}
+.total small{font-size:.35em;color:var(--muted);margin-inline-start:6px}
+.pct{font-size:28px;font-weight:700;color:var(--main)}
+.bar{width:100%;max-width:420px;height:22px;background:var(--track);border-radius:99px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--main);border-radius:99px;transition:width .25s}
+.left{color:var(--muted);font-size:15px}
+.bottom{background:var(--card);padding:12px 12px 16px;border-radius:24px 24px 0 0;box-shadow:0 -2px 10px #0001}
+.mode{display:flex;gap:8px;margin-bottom:10px}
+.mode button{flex:1;padding:14px;font-size:18px;font-weight:700;border:2px solid var(--track);border-radius:14px;background:var(--bg);color:var(--text);font-family:inherit}
+.mode button.on.add{background:var(--add);border-color:var(--add);color:#fff}
+.mode button.on.sub{background:var(--sub);border-color:var(--sub);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid button{padding:16px 0;font-size:20px;font-weight:700;border:none;border-radius:14px;background:var(--main);color:#fff;font-family:inherit}
+.grid button:active{transform:scale(.94)}
+.reset{margin-top:10px;width:100%;padding:10px;border:none;background:none;color:var(--muted);font-size:14px;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="top">
+  <label for="max">المبلغ الأقصى (الهدف)</label>
+  <div class="maxrow"><input id="max" type="number" inputmode="numeric" min="0" value="10000"></div>
+  <input id="range" type="range" min="0" max="100000" step="500" value="10000" aria-label="شريط المبلغ الأقصى">
+</div>
+
+<div class="mid">
+  <div class="total"><span id="total">0</span></div>
+  <div class="pct" id="pct">0%</div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="left" id="left"></div>
+</div>
+
+<div class="bottom">
+  <div class="mode">
+    <button id="mAdd" class="add on">＋ زيادة</button>
+    <button id="mSub" class="sub">－ تنقيص</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <button class="reset" id="reset">تصفير المبلغ</button>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const AMOUNTS=[5,10,50,100,200,500,1000,2000];
+let st={total:0,max:10000,mode:1};
+try{Object.assign(st,JSON.parse(localStorage.getItem('money')||'{}'))}catch(e){}
+const fmt=n=>n.toLocaleString('en-US');
+function save(){try{localStorage.setItem('money',JSON.stringify(st))}catch(e){}}
+function render(){
+  $('total').textContent=fmt(st.total);
+  $('max').value=st.max||'';
+  $('range').max=Math.max(100000,st.max);
+  $('range').value=st.max;
+  const p=st.max>0?st.total/st.max*100:0;
+  $('pct').textContent=(Math.round(p*10)/10)+'%';
+  $('fill').style.width=Math.min(100,p)+'%';
+  const diff=st.max-st.total;
+  $('left').textContent=st.max>0?(diff>0?'المتبقي: '+fmt(diff):(diff===0?'وصلت للهدف 🎉':'تجاوزت الهدف بـ '+fmt(-diff))):'';
+  $('mAdd').classList.toggle('on',st.mode===1);
+  $('mSub').classList.toggle('on',st.mode===-1);
+  save();
+}
+AMOUNTS.forEach(a=>{const b=document.createElement('button');b.textContent=a;
+  b.onclick=()=>{st.total=Math.max(0,st.total+st.mode*a);if(navigator.vibrate)navigator.vibrate(15);render()};
+  $('grid').appendChild(b)});
+$('mAdd').onclick=()=>{st.mode=1;render()};
+$('mSub').onclick=()=>{st.mode=-1;render()};
+$('max').oninput=e=>{st.max=Math.max(0,+e.target.value||0);const p=st.max;$('range').value=p;render2()};
+function render2(){const k=document.activeElement;const v=$('max').value;render();$('max').value=v}
+$('range').oninput=e=>{st.max=+e.target.value;render()};
+$('reset').onclick=()=>{if(st.total===0||confirm('تصفير المبلغ؟')){st.total=0;render()}};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
